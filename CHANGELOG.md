@@ -17,6 +17,17 @@ unchanged. A `maxNear` or `minNear` you name is honoured exactly; the 2x
 hysteresis that stops the projection changing every frame no longer applies to
 a bound that was asked for.
 
+### `compactDispatch` no longer shows holes after a zoom
+
+1.0 fixed the dots-on-background a zoom jump left while detail streamed in, by
+letting a node that is covering for data still in flight outgrow the pixel
+clamp. The compact dispatch did not get it: its per-frame table has no word per
+node to carry the flag, and 49% of the final picture was still background right
+after the jump. The flag now rides in the top bit of the table's slot column.
+
+The instanced rasteriser — the last fallback, reached only with neither WebGPU
+nor WebGL 2 — still has the old behaviour.
+
 ## 1.0.0
 
 ### A zoom no longer falls apart into dots while the detail loads

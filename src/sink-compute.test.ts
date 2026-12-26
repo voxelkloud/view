@@ -5,6 +5,7 @@ import {
   DEAD_SLOT,
   MAX_SLOTS,
   SlotPool,
+  STAND_IN_BIT,
   buildVisibleBlocks,
   packNodeMeta,
 } from "./sink-compute.js";
@@ -374,6 +375,64 @@ describe("buildVisibleBlocks", () => {
     expect(Array.from({ length: result.points }, (_, t) => slotForThread(t))).toEqual(
       expected,
     );
+  });
+
+  it("carries the stand-in flag in the top bit, and the slot is still recoverable", () => {
+    // The compact table has no per-node word, so the flag shares the slot
+    // column. What has to hold: the flagged rows are exactly the stand-ins,
+    // and masking the bit gives back every slot the unflagged table gave.
+    const blocks = {
+      1: { start: 500, count: 3, level: 1 },
+      2: { start: 0, count: 1, level: 2 },
+      3: { start: 64, count: 7, level: 3 },
+    };
+    const order = [1, 2, 3];
+    const plain = new Uint32Array(64);
+    buildVisibleBlocks(Int32Array.from(order), 3, (i) => blocks[i as 1 | 2 | 3], plain);
+    const flagged = new Uint32Array(64);
+    const result = buildVisibleBlocks(
+      Int32Array.from(order),
+      3,
+      (i) => blocks[i as 1 | 2 | 3],
+      flagged,
+      (i) => i === 2 || i === 3,
+    );
+
+    const fill = (row: number): boolean => (flagged[row * 2]! & STAND_IN_BIT) !== 0;
+    expect([fill(0), fill(1), fill(2)]).toEqual([false, true, true]);
+    for (let row = 0; row < result.entries; row++) {
+      // The slot, with the flag masked — and row 1 is slot ZERO, the case
+      // where a flag stored anywhere but its own bit would be lost.
+      expect((flagged[row * 2]! & ~STAND_IN_BIT) >>> 0).toBe(plain[row * 2]);
+      // The output prefix is untouched: it is the search key.
+      expect(flagged[row * 2 + 1]).toBe(plain[row * 2 + 1]);
+    }
+
+    // The shader's search and unpack, over the flagged table.
+    const slotForThread = (t: number): { i: number; fill: boolean } => {
+      let lo = 0;
+      let hi = result.entries - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (flagged[mid * 2 + 1]! <= t) lo = mid;
+        else hi = mid - 1;
+      }
+      const first = flagged[lo * 2]!;
+      return {
+        i: ((first & ~STAND_IN_BIT) >>> 0) + (t - flagged[lo * 2 + 1]!),
+        fill: (first & STAND_IN_BIT) !== 0,
+      };
+    };
+    const threads = Array.from({ length: result.points }, (_, t) => slotForThread(t));
+    expect(threads.map((x) => x.i)).toEqual([500, 501, 502, 0, 64, 65, 66, 67, 68, 69, 70]);
+    expect(threads.map((x) => x.fill)).toEqual([
+      false, false, false, true, true, true, true, true, true, true, true,
+    ]);
+  });
+
+  it("writes no flag when no predicate is given", () => {
+    const { out } = table({ 1: { start: 5, count: 2, level: 1 } }, [1]);
+    expect(out[0]).toBe(5);
   });
 
   it("skips a selected node that has nothing attached yet", () => {

@@ -489,6 +489,12 @@ export interface VisibleBlock {
   readonly level: number;
 }
 
+/**
+ * Top bit of a visible-block row's slot column: the node is a stand-in. Must
+ * match `STAND_IN_BIT` in `compute-wgsl.ts`.
+ */
+export const STAND_IN_BIT = 0x8000_0000;
+
 /** What {@link buildVisibleBlocks} wrote. */
 export interface VisibleBlockTable {
   /** Table rows, each two u32 wide. */
@@ -520,6 +526,7 @@ export function buildVisibleBlocks(
   count: number,
   blockFor: (index: number) => VisibleBlock | undefined,
   out: Uint32Array,
+  standIn?: (index: number) => boolean,
 ): VisibleBlockTable {
   const capacity = out.length >>> 1;
   let entries = 0;
@@ -536,7 +543,13 @@ export function buildVisibleBlocks(
       truncated = true;
       break;
     }
-    out[entries * 2] = block.start;
+    // The STAND-IN flag rides in the top bit of the slot column. A point slot
+    // is an index into a buffer WebGPU caps far below 2^31 elements, so the
+    // bit is free, and it is the one place a per-node fact can live here: this
+    // mode has no per-node word, which is why it went without the flag — and
+    // without the fix for holes after a zoom — until now.
+    const fill = standIn?.(indices[k]!) === true ? STAND_IN_BIT : 0;
+    out[entries * 2] = (block.start | fill) >>> 0;
     out[entries * 2 + 1] = points;
     entries++;
     points += block.count;
@@ -1398,6 +1411,7 @@ export class ComputeSink implements PointSink {
         count,
         (i) => this.blocks.get(i),
         this.live,
+        standIn,
       );
       this.visEntries = table.entries;
       this.visPoints = table.points;
@@ -1423,7 +1437,7 @@ export class ComputeSink implements PointSink {
       const block = this.blocks.get(indices[i]!);
       if (block === undefined) continue;
       // 2 marks a STAND-IN: see FILL_SCALE in the shader. The compact table
-      // above has no per-node word to carry it, so that mode keeps the clamp.
+      // above carries the same fact in the top bit of its slot column.
       this.live[block.slot] = standIn?.(indices[i]!) === true ? 2 : 1;
       points += block.count;
       if (block.level > deepest) deepest = block.level;

@@ -438,7 +438,13 @@ fn clearPass(@builtin(global_invocation_id) gid : vec3<u32>) {
 // reuse is safe because the two meanings are never live at once: a pipeline is
 // built from one entry point or the other, and the sink writes whichever
 // layout that pipeline reads.
-fn slotForThread(t : u32) -> u32 {
+// Bit 31 of the slot column marks a STAND-IN node. Must match STAND_IN_BIT in
+// 'sink-compute.ts'. It is the compact table's stand-in for the per-node flag
+// the ordinary passes read out of this same binding.
+const STAND_IN_BIT : u32 = 0x80000000u;
+struct CompactSlot { i : u32, fill : bool };
+
+fn slotForThread(t : u32) -> CompactSlot {
   var lo = 0u;
   var hi = u.visCount - 1u;
   loop {
@@ -446,7 +452,11 @@ fn slotForThread(t : u32) -> u32 {
     let mid = (lo + hi + 1u) >> 1u;
     if (live[mid * 2u + 1u] <= t) { lo = mid; } else { hi = mid - 1u; }
   }
-  return live[lo * 2u] + (t - live[lo * 2u + 1u]);
+  let first = live[lo * 2u];
+  var s : CompactSlot;
+  s.i = (first & ~STAND_IN_BIT) + (t - live[lo * 2u + 1u]);
+  s.fill = (first & STAND_IN_BIT) != 0u;
+  return s;
 }
 
 fn writeDepth(i : u32, nmeta_i : u32, fill : bool) {
@@ -498,8 +508,8 @@ fn depthPass(@builtin(global_invocation_id) gid : vec3<u32>) {
 fn depthPassCompact(@builtin(global_invocation_id) gid : vec3<u32>) {
   let t = gid.x;
   if (t >= u.count) { return; }
-  let i = slotForThread(t);
-  writeDepth(i, nmeta[i], false);
+  let s = slotForThread(t);
+  writeDepth(s.i, nmeta[s.i], s.fill);
 }
 
 fn writeColor(i : u32, nmeta_i : u32, fill : bool) {
@@ -564,8 +574,8 @@ fn colorPass(@builtin(global_invocation_id) gid : vec3<u32>) {
 fn colorPassCompact(@builtin(global_invocation_id) gid : vec3<u32>) {
   let t = gid.x;
   if (t >= u.count) { return; }
-  let i = slotForThread(t);
-  writeColor(i, nmeta[i], false);
+  let s = slotForThread(t);
+  writeColor(s.i, nmeta[s.i], s.fill);
 }
 
 struct VOut { @builtin(position) pos : vec4<f32> };
