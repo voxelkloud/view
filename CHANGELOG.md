@@ -35,8 +35,9 @@ ceiling rung, so a device pushed down a rung during a drag can still earn it
 back.
 
 A capture (`toDataURL`, `drawImage`) needs a frame drawn in the same task: call
-`renderFrame()` right before it. On WebGL 2 a capture taken on a skipped frame
-is black, because the drawing buffer is cleared once presented.
+`renderFrame()` right before it. The buffer behind the canvas is not kept once
+presented: on WebGL 2 a capture taken on a skipped frame is black, and on
+WebGPU it is unreliable.
 
 ### three 0.180 through 0.188
 

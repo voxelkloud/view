@@ -2884,10 +2884,11 @@ export class PointCloudView {
    * let it decide. Returns whether it drew.
    *
    * READING THE CANVAS BACK — `toDataURL`, `drawImage`, a screenshot — needs a
-   * frame drawn in the same task, and a skipped frame is not one: on the
-   * WebGL 2 path the drawing buffer is cleared after it is presented, so a
-   * capture taken on a skipped frame is black while the screen is correct.
-   * Call {@link renderFrame} immediately before capturing.
+   * frame drawn in the same task, and a skipped frame is not one. The screen
+   * stays correct, but the buffer behind it is not kept once presented: on the
+   * WebGL 2 path a capture taken on a skipped frame is black, and on WebGPU it
+   * is whatever the browser left there. Call {@link renderFrame} immediately
+   * before capturing.
    */
   renderIfNeeded(): boolean {
     if (!this.needsRender) {
