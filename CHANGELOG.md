@@ -1,6 +1,6 @@
 # @voxelkloud/view
 
-## Unreleased
+## 1.1.0
 
 ### A camera at rest under OrbitControls is seen to be at rest
 

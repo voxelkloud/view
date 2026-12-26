@@ -1,6 +1,6 @@
 {
   "name": "@voxelkloud/view",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "WebGPU point cloud renderer built on three.js (WebGPURenderer/TSL), consuming @voxelkloud/loader streams.",
   "license": "MIT",
   "keywords": [
