@@ -219,7 +219,7 @@ const FILTER_FLOOR = 0.004;
 // Not a fill-rate risk, which is what maxPx is otherwise for: the diameter is
 // two point pitches whatever the zoom, so the overdraw of a surface stays near
 // pi however large each splat is, and a stand-in node is by definition coarse.
-const FILL_SCALE = 4.0;
+const FILL_SCALE = 8.0;
 
 fn projectMeta(i : u32, nmeta_i : u32, fill : bool) -> Splat {
   var s : Splat;

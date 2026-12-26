@@ -16,18 +16,10 @@ then filled in. Measured on autzen, jumping the camera 10x closer:
 | after, WebGL 2 | 0.1% | 0.013 |
 
 A drawn node that is the nearest resident ancestor of a selected node still in
-flight is now a STAND-IN, and its splats may grow to four times `maxPixelSize`:
+flight is now a STAND-IN, and its splats may grow to eight times `maxPixelSize`:
 the region reads as a coarse closed surface and sharpens, which is what a
 streaming viewer is supposed to do. The clamp still applies where the data
 itself has run out. `stats.standInNodes` says how many nodes are covering.
-
-### `maxPixelSize` defaults to 16
-
-At 8 the leaves of a cloud seen up close left a regular grid of pinholes — 3%
-of the frame on autzen from 100 m. It is not a fill-rate control in the
-ordinary case: a splat is two pitches wide and the scheduler refines to about
-`targetScreenError` px, so a converged picture never reaches it. Pass
-`material: { maxPixelSize: 8 }` for the old look.
 
 ### Render on demand
 
