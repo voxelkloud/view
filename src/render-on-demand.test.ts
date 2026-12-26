@@ -15,6 +15,7 @@ interface Internals {
   lastCam: Float64Array;
   lastProj: Float64Array;
   lastFrameAt: number;
+  frame: number;
   stillFrames: number;
   auto: { settled: boolean } | undefined;
   clouds: unknown[];
@@ -46,6 +47,7 @@ function cloud(over: Record<string, unknown> = {}) {
   return {
     pending: [],
     retryAt: new Map<number, number>(),
+    lastSeen: new Map<number, number>(),
     selection: { needsExpandCount: 0 },
     ...over,
   };
@@ -110,10 +112,19 @@ describe("needsRender", () => {
     expect(view.needsRender).toBe(true);
   });
 
-  it("keeps drawing while a failed node waits out its backoff", () => {
+  it("keeps drawing while a failed node that is still selected waits out its backoff", () => {
     const { view, i } = settledView();
-    i.clouds.push(cloud({ retryAt: new Map([[7, 120]]) }));
+    i.frame = 40;
+    i.clouds.push(cloud({ retryAt: new Map([[7, 120]]), lastSeen: new Map([[7, 40]]) }));
     expect(view.needsRender).toBe(true);
+  });
+
+  it("does not keep drawing for a retry on a node the camera has left", () => {
+    const { view, i } = settledView();
+    i.frame = 40;
+    // Failed at frame 12, last selected then, and never since.
+    i.clouds.push(cloud({ retryAt: new Map([[7, 120]]), lastSeen: new Map([[7, 12]]) }));
+    expect(view.needsRender).toBe(false);
   });
 
   it("keeps drawing while a hierarchy page is awaited", () => {

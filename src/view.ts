@@ -2870,8 +2870,15 @@ export class PointCloudView {
       // backoff that is counted in frames, and hierarchy pages whose arrival
       // nothing announces. A fetch in flight is NOT here: its landing marks
       // the view dirty, and until then no frame would differ.
-      if (h.pending.length > 0 || h.retryAt.size > 0 || h.selection.needsExpandCount > 0) {
-        return true;
+      if (h.pending.length > 0 || h.selection.needsExpandCount > 0) return true;
+      // ONLY a retry the picture is still waiting on. A node that failed once
+      // and then left the selection keeps its entry until it is selected again
+      // — which may be never — and counting it would hold a still camera at
+      // full frame rate for the rest of the session over a node nobody is
+      // looking at. Seen on a two-cloud scene: one dropped request during the
+      // overview, and the view never idled again after the camera moved on.
+      for (const i of h.retryAt.keys()) {
+        if (h.lastSeen.get(i) === this.frame) return true;
       }
     }
     return false;
