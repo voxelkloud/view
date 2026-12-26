@@ -3180,6 +3180,9 @@ export class PointCloudView {
       h.retryAt.delete(i);
       this.stats.failedNodes++;
       this.stats.lastError ??= message;
+      // One more frame, so a loop on `renderIfNeeded` sees the failure in
+      // `stats` instead of a `loading` count frozen at the last frame drawn.
+      this.dirty = true;
       return;
     }
     h.retryAt.set(i, nextRetryFrame(this.frame, attempts));
