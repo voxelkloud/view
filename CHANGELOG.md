@@ -30,9 +30,11 @@ a frame that was already on screen. Measured over a load, a zoom and five
 seconds of rest: 4,875 animation frames, 76 drawn, none at rest.
 `view.invalidate()` marks the picture stale for changes the view cannot see.
 
-Automatic quality keeps drawing until it has a full measurement window at its
-ceiling rung, so a device pushed down a rung during a drag can still earn it
-back.
+Automatic quality keeps drawing only while it still has an upshift to earn:
+below its ceiling AND with the frames at the current rung making the display.
+A device pushed down a rung during a drag can therefore earn it back, and a
+machine that settles on a low rung because it cannot hold the display stops
+drawing like any other — which is the machine that most needs to.
 
 A capture (`toDataURL`, `drawImage`) needs a frame drawn in the same task: call
 `renderFrame()` right before it. The buffer behind the canvas is not kept once

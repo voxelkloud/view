@@ -231,6 +231,12 @@ export class QualityController {
   private readonly windowSize: number;
   private index: number;
   private settle = SETTLE_FRAMES;
+  /**
+   * Whether the last full window made the display on nearly every frame — the
+   * upshift test, minus its delay. Assumed true until a window says otherwise,
+   * so an unmeasured rung is never mistaken for one with no room.
+   */
+  private headroom = true;
   private lastChangeAt = 0;
   /**
    * How long a clean run the next upshift needs, in milliseconds.
@@ -265,17 +271,27 @@ export class QualityController {
   /**
    * True once there is nothing more a still, converged picture can teach it.
    *
-   * That takes two things: a full window measured at the current rung, and no
-   * rung left to climb back to. The second is what keeps a device that was
-   * pushed down during a drag from being frozen there — an upshift is earned
-   * by a clean run, and a renderer that stops drawing the moment the camera
-   * rests never runs one.
+   * That takes a full window measured at the current rung, and no upshift left
+   * to earn from it. "None left" is either of two things: this is the ceiling,
+   * or the last full window showed no headroom — the frames at THIS rung are
+   * already missing the display, so the rung above is not on offer and drawing
+   * a still picture over and over will not put it there.
+   *
+   * The remaining case is the one that must keep drawing: below the ceiling
+   * WITH headroom, waiting out the upshift delay. A device pushed down a rung
+   * during a drag earns it back by a clean run, and a renderer that stopped
+   * the moment the camera rested would never run one.
+   *
+   * The second clause is what lets a slow machine idle at all. Without it a
+   * laptop that settles on the bottom rung at 37 fps is below its ceiling for
+   * the whole session, and render-on-demand never once skips a frame on
+   * exactly the hardware that most needs it to.
    */
   get settled(): boolean {
     return (
       this.settle === 0 &&
       this.intervals.length >= this.windowSize &&
-      this.index >= this.maxIndex
+      (this.index >= this.maxIndex || !this.headroom)
     );
   }
 
@@ -289,6 +305,7 @@ export class QualityController {
     this.index = Math.min(clampIndex(index), this.maxIndex);
     this.intervals.length = 0;
     this.settle = SETTLE_FRAMES;
+    this.headroom = true;
   }
 
   /**
@@ -341,9 +358,10 @@ export class QualityController {
     // UP: nearly every frame made the display, for long enough that it was not
     // just a still camera. p95 rather than p50, because the question is whether
     // there is room for MORE work and an occasional miss says there is not.
+    this.headroom = p95 < this.refreshMs * 1.1;
     if (
       this.index < this.maxIndex &&
-      p95 < this.refreshMs * 1.1 &&
+      this.headroom &&
       now - this.lastChangeAt > this.upshiftDelay
     ) {
       this.lastUpshiftAt = now;
@@ -359,6 +377,7 @@ export class QualityController {
     this.lastChangeAt = now;
     this.intervals.length = 0;
     this.settle = SETTLE_FRAMES;
+    this.headroom = true;
     return { index, changed: true, reason };
   }
 }

@@ -139,10 +139,47 @@ describe("QualityController", () => {
     expect(c.settled).toBe(true);
   });
 
-  it("is not settled below its ceiling, so an upshift can still be earned", () => {
+  it("is not settled below its ceiling while it has headroom, so an upshift can still be earned", () => {
     const c = new QualityController({ startIndex: 1, maxIndex: 3 });
     drive(c, 16.7, 150);
     expect(c.current).toBe(1);
+    expect(c.settled).toBe(false);
+  });
+
+  it("is settled on the bottom rung of a machine that cannot hold the display", () => {
+    const c = new QualityController({ startIndex: 3 });
+    // Three frames in four go to the second vsync, at every rung: nothing
+    // helps, so it walks to the bottom and stays there.
+    let n = 0;
+    drive(c, () => (n++ % 4 === 0 ? 16.7 : 33.4), 6000);
+    expect(c.current).toBe(0);
+    // Below its ceiling for good, and with no headroom: drawing a still
+    // picture again will not earn the rung above, so it may stop.
+    expect(c.settled).toBe(true);
+  });
+
+  it("is settled on a middle rung that is holding its own but has no room above", () => {
+    const c = new QualityController({ startIndex: 2, maxIndex: 4 });
+    // Mostly on time, with one frame in eight going to the next vsync: p50
+    // makes the display so it does not step down, p95 does not so it cannot
+    // step up.
+    let n = 0;
+    drive(c, () => (n++ % 8 === 0 ? 33.4 : 16.7), 2000);
+    expect(c.current).toBe(2);
+    expect(c.settled).toBe(true);
+  });
+
+  it("is not settled right after a step, before the new rung has been measured", () => {
+    const c = new QualityController({ startIndex: 3 });
+    let n = 0;
+    let now = 0;
+    let stepped = false;
+    while (!stepped && n < 4000) {
+      const dt = n++ % 4 === 0 ? 16.7 : 33.4;
+      now += dt;
+      stepped = c.sample(dt, now).changed;
+    }
+    expect(stepped).toBe(true);
     expect(c.settled).toBe(false);
   });
 
