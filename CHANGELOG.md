@@ -17,6 +17,21 @@ unchanged. A `maxNear` or `minNear` you name is honoured exactly; the 2x
 hysteresis that stops the projection changing every frame no longer applies to
 a bound that was asked for.
 
+### Wall orthophotos on a floor-plan model
+
+`loadRoomOrthoLayer` hangs a room's rectified wall photographs on the 3D model
+of its plan: one textured quad per wall, a hair inside the wall so it does not
+fight the surface it covers. The capture app writes each wall's rectangle with
+Y up; the model is Z up; and the change of frame between them is the part that
+fails silently — a plain wall photographed head-on still looks like a plain
+wall when its texture goes on mirrored, upside down, or on the opposite wall.
+
+So the mathematics is a pure function, `wallQuadInModel`, exported alongside
+the loader and tested without three or a browser, for a caller with its own
+mesh pipeline to reuse instead of re-deriving a cross product.
+`fetchOrthoBitmap`, `PACKAGE_UP`, `DEFAULT_ORTHO_INSET_M` and the `RoomOrtho*`,
+`WallRect` and `WallQuad` types come with it.
+
 ### `compactDispatch` no longer shows holes after a zoom
 
 1.0 fixed the dots-on-background a zoom jump left while detail streamed in, by

@@ -148,3 +148,29 @@ export {
   sourceSplatVectorToZUp,
 } from "./sink-splat-geometry.js";
 export type { GatheredGeometry, SplatNodeGeometry } from "./sink-splat-geometry.js";
+
+/**
+ * As ORTOFOTOS DE PAREDE de um cômodo, sobre o modelo 3D da planta.
+ *
+ * `wallQuadInModel` sai como valor e é a razão de o resto existir: é a troca de
+ * referencial (pacote com Y para cima → modelo com Z para cima) que erra em
+ * silêncio, e exportá-la deixa um consumidor com outro pipeline de malha
+ * reutilizar a mesma matemática testada em vez de a re-derivar — e re-derivar
+ * um `cross` é exactamente como a textura acaba espelhada.
+ */
+export {
+  DEFAULT_ORTHO_INSET_M,
+  PACKAGE_UP,
+  fetchOrthoBitmap,
+  loadRoomOrthoLayer,
+  wallQuadInModel,
+} from "./room-ortho.js";
+export type {
+  RoomOrtho,
+  RoomOrthoLayer,
+  RoomOrthoOptions,
+  RoomOrthoSkip,
+  RoomOrthoWall,
+  WallQuad,
+  WallRect,
+} from "./room-ortho.js";
