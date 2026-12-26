@@ -8,16 +8,16 @@ npm install @voxelkloud/view @voxelkloud/loader three
 ```
 
 ```ts
-import { loadHierarchy, loadPointCloudSource } from "@voxelkloud/loader";
+import { loadPointCloud } from "@voxelkloud/loader";
 import { createPointCloudView } from "@voxelkloud/view";
 
-const source = await loadPointCloudSource(url);
-const hierarchy = await loadHierarchy(source);
-await hierarchy.expandAll();
+// The format is detected from the URL and the first bytes. Potree v2 is built
+// in; register `copcFormat`, `eptFormat` and the rest from their own packages.
+const { source, tree, openPoints } = await loadPointCloud(url);
 
 const view = createPointCloudView({ canvas });
 await view.init();
-view.addCloud(source, hierarchy);
+view.addCloud(source, tree, openPoints);
 view.frameCloud();
 view.setSize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
 
