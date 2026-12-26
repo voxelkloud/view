@@ -124,7 +124,13 @@ export function isWebGPUAvailable(): boolean {
   );
 }
 
-export const VOXELKLOUD_VIEW_VERSION = "0.0.0";
+declare const __VOXELKLOUD_VIEW_VERSION__: string | undefined;
+/**
+ * The published version of this package. Stamped from `package.json` at build
+ * time; `"0.0.0-dev"` only when the source is run unbuilt.
+ */
+export const VOXELKLOUD_VIEW_VERSION: string =
+  typeof __VOXELKLOUD_VIEW_VERSION__ === "string" ? __VOXELKLOUD_VIEW_VERSION__ : "0.0.0-dev";
 
 export { orthoSampleClouds, type OrthoSample, type OrthoCloudContext } from "./ortho.js";
 /**

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { createHierarchy, parsePointCloudSource } from "@voxelkloud/format-potree";
-import type { HierarchyNode, PointCloudHierarchy } from "@voxelkloud/format-potree";
+import { createHierarchy, parsePotreeSource } from "@voxelkloud/format-potree";
+import type { HierarchyNode, PotreeHierarchy } from "@voxelkloud/format-potree";
 import { Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Containment, extractFrustumPlanes } from "./frustum.js";
@@ -34,13 +34,13 @@ const FAKE_URLS = {
   octree: "https://example.test/cloud/octree.bin",
 };
 
-let autzen: PointCloudHierarchy;
+let autzen: PotreeHierarchy;
 
 beforeAll(async () => {
   const json = JSON.parse(
     readFileSync(new URL("autzen.metadata.json", LOADER_FIXTURES), "utf8"),
   ) as Record<string, unknown>;
-  const source = parsePointCloudSource(json, FAKE_URLS);
+  const source = parsePotreeSource(json, FAKE_URLS);
   const buf = readFileSync(new URL("autzen.hierarchy.bin", LOADER_FIXTURES));
   autzen = createHierarchy(source, {
     buffer: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
@@ -50,7 +50,7 @@ beforeAll(async () => {
 
 /** Build a camera state the way the view will, but with plain three maths. */
 function cameraLooking(
-  tree: PointCloudHierarchy,
+  tree: PotreeHierarchy,
   distance: number,
   scratch: LodScratch,
   viewportHeightPx = 1080,
@@ -343,7 +343,7 @@ describe("selectVisible: containment propagation", () => {
 // re-merged.
 
 /** Wrap a real hierarchy, overriding only what a test names. */
-function view(base: PointCloudHierarchy, over: Partial<LodTreeView>): LodTreeView {
+function view(base: PotreeHierarchy, over: Partial<LodTreeView>): LodTreeView {
   return {
     nodeCount: base.nodeCount,
     root: base.root,
@@ -361,7 +361,7 @@ function view(base: PointCloudHierarchy, over: Partial<LodTreeView>): LodTreeVie
 
 /** Dense array holding exactly the closed form, for every materialised node. */
 function denseFromLevel(
-  base: PointCloudHierarchy,
+  base: PotreeHierarchy,
   at: (level: number) => number,
 ): Float64Array {
   const a = new Float64Array(base.nodeCount);

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { openPotreePoints, parsePointCloudSource } from "@voxelkloud/format-potree";
-import type { DecodedPointData, PointCloudSource } from "@voxelkloud/format-potree";
+import { openPotreePoints, parsePotreeSource } from "@voxelkloud/format-potree";
+import type { DecodedPointData, PotreeSource } from "@voxelkloud/format-potree";
 import { Group, MeshBasicMaterial } from "three/webgpu";
 import { describe, expect, it } from "vitest";
 import { PointArena } from "./arena.js";
@@ -16,8 +16,8 @@ const URLS = {
   octree: "https://x/octree.bin",
 };
 
-function autzen(): PointCloudSource {
-  return parsePointCloudSource(
+function autzen(): PotreeSource {
+  return parsePotreeSource(
     JSON.parse(
       readFileSync(
         new URL(
@@ -34,7 +34,7 @@ function autzen(): PointCloudSource {
 // `scalarRangeFor` reads the packing off the READER now, not off a layout: the
 // transform has to be whatever the driver's decoder actually applied, and there
 // is no layout object in a neutral view any more.
-function readerFor(source: PointCloudSource, name: string) {
+function readerFor(source: PotreeSource, name: string) {
   return openPotreePoints(source, {
     attributes: [name],
     scalarFormat: "gpu",
@@ -72,7 +72,7 @@ describe("scalarRangeFor", () => {
         min: [7],
         max: [7],
       }),
-    } as PointCloudSource;
+    } as PotreeSource;
     expect(scalarRangeFor(flat, readerFor(source, "intensity"), "intensity"))
       .toEqual([0, 65535]);
   });

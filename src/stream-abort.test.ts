@@ -9,8 +9,8 @@
 // A montagem é a de `lod/select.test.ts` — o mesmo autzen vendorizado, a mesma
 // câmara — porque o que está em causa é a forma de uma árvore a sério.
 import { readFileSync } from "node:fs";
-import { createHierarchy, parsePointCloudSource } from "@voxelkloud/format-potree";
-import type { PointCloudHierarchy } from "@voxelkloud/format-potree";
+import { createHierarchy, parsePotreeSource } from "@voxelkloud/format-potree";
+import type { PotreeHierarchy } from "@voxelkloud/format-potree";
 import { Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 import { extractFrustumPlanes, intersectsAabb } from "./lod/frustum.js";
@@ -31,13 +31,13 @@ const FAKE_URLS = {
   octree: "https://example.test/cloud/octree.bin",
 };
 
-let autzen: PointCloudHierarchy;
+let autzen: PotreeHierarchy;
 
 beforeAll(async () => {
   const json = JSON.parse(
     readFileSync(new URL("autzen.metadata.json", LOADER_FIXTURES), "utf8"),
   ) as Record<string, unknown>;
-  const source = parsePointCloudSource(json, FAKE_URLS);
+  const source = parsePotreeSource(json, FAKE_URLS);
   const buf = readFileSync(new URL("autzen.hierarchy.bin", LOADER_FIXTURES));
   autzen = createHierarchy(source, {
     buffer: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
@@ -47,7 +47,7 @@ beforeAll(async () => {
 
 /** A câmara a olhar para o centro a partir de um ângulo, como a view a monta. */
 function cameraAt(
-  tree: PointCloudHierarchy,
+  tree: PotreeHierarchy,
   offset: readonly [number, number, number],
   scratch: LodScratch,
 ): LodCameraState {

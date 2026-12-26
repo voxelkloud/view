@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { createHierarchy, parsePointCloudSource } from "@voxelkloud/format-potree";
-import type { PointCloudHierarchy } from "@voxelkloud/format-potree";
+import { createHierarchy, parsePotreeSource } from "@voxelkloud/format-potree";
+import type { PotreeHierarchy } from "@voxelkloud/format-potree";
 import type { PointCloudNode } from "@voxelkloud/core";
 import { Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -25,13 +25,13 @@ const FAKE_URLS = {
   octree: "https://example.test/cloud/octree.bin",
 };
 
-let autzen: PointCloudHierarchy;
+let autzen: PotreeHierarchy;
 
 beforeAll(async () => {
   const json = JSON.parse(
     readFileSync(new URL("autzen.metadata.json", LOADER_FIXTURES), "utf8"),
   ) as Record<string, unknown>;
-  const source = parsePointCloudSource(json, FAKE_URLS);
+  const source = parsePotreeSource(json, FAKE_URLS);
   const buf = readFileSync(new URL("autzen.hierarchy.bin", LOADER_FIXTURES));
   autzen = createHierarchy(source, {
     buffer: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
@@ -40,7 +40,7 @@ beforeAll(async () => {
 });
 
 function cameraLooking(
-  tree: PointCloudHierarchy,
+  tree: PotreeHierarchy,
   distance: number,
   scratch: LodScratch,
 ): LodCameraState {

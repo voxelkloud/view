@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { parsePointCloudSource } from "@voxelkloud/format-potree";
+import { parsePotreeSource } from "@voxelkloud/format-potree";
 import { describe, expect, it } from "vitest";
 import { cloudRelativeElevationRange } from "./view.js";
 
@@ -11,7 +11,7 @@ const URLS = {
 };
 
 function sourceFrom(path: string) {
-  return parsePointCloudSource(
+  return parsePotreeSource(
     JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>,
     URLS,
   );

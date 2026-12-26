@@ -9,9 +9,9 @@ import { heapPop, heapPush } from "./heap.js";
 const MAX_LEVELS = 33;
 
 /**
- * The slice of `PointCloudHierarchy` the selector needs.
+ * The slice of `PotreeHierarchy` the selector needs.
  *
- * `PointCloudHierarchy` satisfies this STRUCTURALLY — no adapter, no extraction
+ * `PotreeHierarchy` satisfies this STRUCTURALLY — no adapter, no extraction
  * step. Declaring against the narrow interface is what lets the same tests run
  * over hand-built synthetic trees AND the real vendored autzen hierarchy.
  */

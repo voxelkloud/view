@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { openPotreePoints, parsePointCloudSource } from "@voxelkloud/format-potree";
-import type { PointCloudSource } from "@voxelkloud/format-potree";
+import { openPotreePoints, parsePotreeSource } from "@voxelkloud/format-potree";
+import type { PotreeSource } from "@voxelkloud/format-potree";
 import { describe, expect, it } from "vitest";
 import { pointDecodeSelection } from "./view.js";
 
@@ -12,8 +12,8 @@ const URLS = {
 };
 
 /** Carries BOTH `rgb` and `classification`, which is the case that matters. */
-function autzen(): PointCloudSource {
-  return parsePointCloudSource(
+function autzen(): PotreeSource {
+  return parsePotreeSource(
     JSON.parse(
       readFileSync(
         new URL("./__fixtures__/autzen.metadata.json", import.meta.url).pathname,
@@ -25,11 +25,11 @@ function autzen(): PointCloudSource {
 }
 
 /** The same cloud with an attribute dropped, to reach the branches autzen cannot. */
-function without(name: string): PointCloudSource {
+function without(name: string): PotreeSource {
   const source = autzen();
   const attributes = source.attributes.filter((a) => a.name !== name);
   const attributesByName = new Map(attributes.map((a) => [a.name, a]));
-  return { ...source, attributes, attributesByName } as PointCloudSource;
+  return { ...source, attributes, attributesByName } as PotreeSource;
 }
 
 describe("pointDecodeSelection", () => {

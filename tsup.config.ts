@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "tsup";
+
+const { version } = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+) as { version: string };
 
 export default defineConfig({
   // `lod` is a separate entry, not bundled into the main one: its module graph
@@ -19,4 +24,6 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   external: ["three", "three/webgpu", "three/tsl"],
+  // `VOXELKLOUD_VIEW_VERSION` exported "0.0.0" from every release so far.
+  define: { __VOXELKLOUD_VIEW_VERSION__: JSON.stringify(version) },
 });
