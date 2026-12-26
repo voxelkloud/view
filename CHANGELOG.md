@@ -34,6 +34,23 @@ Automatic quality keeps drawing until it has a full measurement window at its
 ceiling rung, so a device pushed down a rung during a drag can still earn it
 back.
 
+A capture (`toDataURL`, `drawImage`) needs a frame drawn in the same task: call
+`renderFrame()` right before it. On WebGL 2 a capture taken on a skipped frame
+is black, because the drawing buffer is cleared once presented.
+
+### three 0.180 through 0.188
+
+The peer range was `^0.180.0`, which on a 0.x package means 0.180.x only.
+Checked in Chrome against three 0.188 on all three rasterisers — compute,
+points and instanced — and widened to `>=0.180.0 <0.189.0`. The versions in
+between were not run. This package still BUILDS against the 0.180 typings: the
+0.188 ones reject four TSL expressions in `material.ts` and `edl.ts` that run
+correctly, and those want porting before the dev dependency moves.
+
+### `VOXELKLOUD_VIEW_VERSION` is the version
+
+It exported `"0.0.0"` from every release so far.
+
 ### `dispose()` releases what it used to leak
 
 - The point reader, and with it the COPC decode worker pool: one pool leaked

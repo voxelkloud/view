@@ -68,7 +68,7 @@
     "@voxelkloud/format-potree": "^0.5.0"
   },
   "peerDependencies": {
-    "three": "^0.180.0"
+    "three": ">=0.180.0 <0.189.0"
   },
   "devDependencies": {
     "@types/three": "0.180.0",

@@ -2882,6 +2882,12 @@ export class PointCloudView {
    *
    * The loop to write is the obvious one — call this every animation frame and
    * let it decide. Returns whether it drew.
+   *
+   * READING THE CANVAS BACK — `toDataURL`, `drawImage`, a screenshot — needs a
+   * frame drawn in the same task, and a skipped frame is not one: on the
+   * WebGL 2 path the drawing buffer is cleared after it is presented, so a
+   * capture taken on a skipped frame is black while the screen is correct.
+   * Call {@link renderFrame} immediately before capturing.
    */
   renderIfNeeded(): boolean {
     if (!this.needsRender) {
