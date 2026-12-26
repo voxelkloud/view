@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### A camera at rest under OrbitControls is seen to be at rest
+
+`needsRender` compared the camera's position and quaternion exactly against
+the pose last drawn. OrbitControls does not hold a camera bit-for-bit still:
+every `update()` rebuilds the pose from spherical coordinates, and in more than
+half of an arbitrary set of poses the last digit or two flips on every call.
+Nothing on screen moves, and `renderIfNeeded()` drew every frame of it — about
+fifty a second, in an app using the 1.0 loop exactly as documented.
+
+The comparison now has a tolerance of 1e-11, relative to the camera's distance
+from the origin: four orders of magnitude above that noise, and a hundredth of
+a pixel at the very worst. It is measured against the pose last DRAWN, not the
+pose one frame ago, so a slow drift is not swallowed — the gap grows until it
+crosses the line, a frame is drawn, and the reference moves up.
+
 ### The app can say where the near plane goes
 
 The view sets `camera.near` to ten point pitches and overwrote anything the app

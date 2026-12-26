@@ -27,6 +27,7 @@ import {
 // (both draw straight to the swapchain; see overlay.ts), so it is loaded on
 // demand, in the one branch that needs it.
 import type { WebGPURenderer } from "three/webgpu";
+import { cameraAtRest } from "./camera-rest.js";
 import { OctreeCut } from "./cut.js";
 import { createStandInScratch, markStandIns } from "./stand-in.js";
 import type { StandInScratch } from "./stand-in.js";
@@ -2668,9 +2669,10 @@ export class PointCloudView {
       const cp = this.camera.position;
       const cq = this.camera.quaternion;
       const c = this.lastCam;
-      const moved =
-        c[0] !== cp.x || c[1] !== cp.y || c[2] !== cp.z ||
-        c[3] !== cq.x || c[4] !== cq.y || c[5] !== cq.z || c[6] !== cq.w;
+      // To a tolerance, and against the pose last DRAWN WITH: see
+      // `camera-rest.ts` for why the exact test never rests under
+      // OrbitControls and why this one still catches a slow drift.
+      const moved = !cameraAtRest(c, cp.x, cp.y, cp.z, cq.x, cq.y, cq.z, cq.w);
       if (moved) {
         this.stillFrames = 0;
         c[0] = cp.x; c[1] = cp.y; c[2] = cp.z;
@@ -2909,12 +2911,7 @@ export class PointCloudView {
     const cp = this.camera.position;
     const cq = this.camera.quaternion;
     const c = this.lastCam;
-    if (
-      c[0] !== cp.x || c[1] !== cp.y || c[2] !== cp.z ||
-      c[3] !== cq.x || c[4] !== cq.y || c[5] !== cq.z || c[6] !== cq.w
-    ) {
-      return true;
-    }
+    if (!cameraAtRest(c, cp.x, cp.y, cp.z, cq.x, cq.y, cq.z, cq.w)) return true;
     const pe = this.camera.projectionMatrix.elements;
     for (let i = 0; i < 16; i++) if (pe[i] !== this.lastProj[i]) return true;
     // The reduced moving budget is restored a few frames AFTER the camera
