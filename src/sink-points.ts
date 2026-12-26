@@ -459,14 +459,19 @@ export class PointsSink implements PointSink {
     gl.bufferSubData(gl.ARRAY_BUFFER, start * 4, this.deadMeta, 0, count);
   }
 
-  setVisible(indices: Int32Array, count: number): void {
+  setVisible(
+    indices: Int32Array,
+    count: number,
+    standIn?: (index: number) => boolean,
+  ): void {
     this.frameNo++;
     this.live.fill(0, 0, this.slots.highWater);
     let deepest = 0;
     for (let i = 0; i < count; i++) {
       const b = this.blocks.get(indices[i]!);
       if (b === undefined) continue;
-      this.live[b.slot] = 1;
+      // 2 marks a STAND-IN, whose splats may outgrow uMaxPx. See the shader.
+      this.live[b.slot] = standIn?.(indices[i]!) === true ? 2 : 1;
       this.lastLive[b.slot] = this.frameNo;
       if (b.level > deepest) deepest = b.level;
     }

@@ -35,7 +35,19 @@ export interface PointSink {
   /** Show exactly this set; everything else is hidden. */
   /** Points held on the GPU, live or not. See `PerNodeSink.residentPoints`. */
   readonly residentPoints: number;
-  setVisible(indices: Int32Array, count: number): void;
+  /**
+   * `standIn` says which drawn nodes are covering for a selected descendant
+   * that has not reached the GPU yet. A sink that sizes splats may let those
+   * grow past its pixel clamp, so a region that is about to refine reads as a
+   * coarse surface rather than as dots on background. Optional on both sides:
+   * a sink is free to ignore it, and a caller that never passes it gets the
+   * clamp everywhere.
+   */
+  setVisible(
+    indices: Int32Array,
+    count: number,
+    standIn?: (index: number) => boolean,
+  ): void;
   /** Flush pending GPU writes. Called once per frame after `setVisible`. */
   commit(): void;
   /**

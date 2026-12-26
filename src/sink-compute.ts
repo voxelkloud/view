@@ -1387,7 +1387,11 @@ export class ComputeSink implements PointSink {
     );
   }
 
-  setVisible(indices: Int32Array, count: number): void {
+  setVisible(
+    indices: Int32Array,
+    count: number,
+    standIn?: (index: number) => boolean,
+  ): void {
     if (this.compact) {
       const table = buildVisibleBlocks(
         indices,
@@ -1404,7 +1408,7 @@ export class ComputeSink implements PointSink {
       if (table.truncated) {
         this.compact = false;
         this.compactRefused_ = true;
-        this.setVisible(indices, count);
+        this.setVisible(indices, count, standIn);
         return;
       }
       this.cutDepth = table.deepest + 1;
@@ -1418,7 +1422,9 @@ export class ComputeSink implements PointSink {
     for (let i = 0; i < count; i++) {
       const block = this.blocks.get(indices[i]!);
       if (block === undefined) continue;
-      this.live[block.slot] = 1;
+      // 2 marks a STAND-IN: see FILL_SCALE in the shader. The compact table
+      // above has no per-node word to carry it, so that mode keeps the clamp.
+      this.live[block.slot] = standIn?.(indices[i]!) === true ? 2 : 1;
       points += block.count;
       if (block.level > deepest) deepest = block.level;
     }

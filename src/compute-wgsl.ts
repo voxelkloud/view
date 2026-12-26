@@ -209,7 +209,19 @@ struct Splat { ok : bool, x : i32, y : i32, d : u32, r : f32, p : f32 };
 const FILTER_INV = 1.0204;   // 1 / (2 * 0.7^2)
 const FILTER_FLOOR = 0.004;
 
-fn projectMeta(i : u32, nmeta_i : u32) -> Splat {
+// How far past maxPx a STAND-IN splat may grow. A node is a stand-in while a
+// selected descendant of it has not reached the GPU: its points are then the
+// only cover for a region the picture is about to refine, and clamping them to
+// the taste limit leaves dots on background until the fetch lands. Measured on
+// autzen after a 10x zoom jump: 64 percent of the final picture was background
+// for the seven seconds the first child took to arrive.
+//
+// Not a fill-rate risk, which is what maxPx is otherwise for: the diameter is
+// two point pitches whatever the zoom, so the overdraw of a surface stays near
+// pi however large each splat is, and a stand-in node is by definition coarse.
+const FILL_SCALE = 8.0;
+
+fn projectMeta(i : u32, nmeta_i : u32, fill : bool) -> Splat {
   var s : Splat;
   s.ok = false;
   let p = vec4<f32>(pos[i * 3u], pos[i * 3u + 1u], pos[i * 3u + 2u], 1.0);
@@ -303,7 +315,8 @@ fn projectMeta(i : u32, nmeta_i : u32) -> Splat {
   // bit-identical to the transcendental it replaces.
   let nodePitch = pitchOfSlot((nmeta_i >> 8u) & 0xffffu);
   let localPitch = select(nodePitch, nodePitch * 0.5, shrink == 1u);
-  s.r = clamp(localPitch * 2.0 * u.sizeMul * projFactor, u.minPx, u.maxPx) * 0.5;
+  let maxPx = select(u.maxPx, u.maxPx * FILL_SCALE, fill);
+  s.r = clamp(localPitch * 2.0 * u.sizeMul * projFactor, u.minPx, maxPx) * 0.5;
   // The pitch the cut actually resolved, in WORLD units, which is what the
   // colour pass needs to decide whether two points are one surface.
   s.p = localPitch;
@@ -436,9 +449,9 @@ fn slotForThread(t : u32) -> u32 {
   return live[lo * 2u] + (t - live[lo * 2u + 1u]);
 }
 
-fn writeDepth(i : u32, nmeta_i : u32) {
+fn writeDepth(i : u32, nmeta_i : u32, fill : bool) {
   if (classOffMeta(nmeta_i) || zOff(i)) { return; }
-  let s = projectMeta(i, nmeta_i);
+  let s = projectMeta(i, nmeta_i, fill);
   if (!s.ok) { return; }
   let ri = i32(ceil(s.r - 0.5));
   let r2 = s.r * s.r;
@@ -475,8 +488,10 @@ fn depthPass(@builtin(global_invocation_id) gid : vec3<u32>) {
   // of a read-only storage buffer across three function bodies is a question
   // about that compiler, and this is not a question worth having.
   let nmeta_i = nmeta[i];
-  if (live[(nmeta_i >> 8u) & 0xffffu] == 0u) { return; }
-  writeDepth(i, nmeta_i);
+  // 0 hidden, 1 drawn, 2 drawn AND standing in for data still on its way.
+  let lv = live[(nmeta_i >> 8u) & 0xffffu];
+  if (lv == 0u) { return; }
+  writeDepth(i, nmeta_i, lv == 2u);
 }
 
 @compute @workgroup_size(256)
@@ -484,12 +499,12 @@ fn depthPassCompact(@builtin(global_invocation_id) gid : vec3<u32>) {
   let t = gid.x;
   if (t >= u.count) { return; }
   let i = slotForThread(t);
-  writeDepth(i, nmeta[i]);
+  writeDepth(i, nmeta[i], false);
 }
 
-fn writeColor(i : u32, nmeta_i : u32) {
+fn writeColor(i : u32, nmeta_i : u32, fill : bool) {
   if (classOffMeta(nmeta_i) || zOff(i)) { return; }
-  let s = projectMeta(i, nmeta_i);
+  let s = projectMeta(i, nmeta_i, fill);
   if (!s.ok) { return; }
   let rgb = shade(i, pos[i * 3u + 2u]) * 255.0;
   let cr = u32(clamp(rgb.x, 0.0, 255.0));
@@ -540,8 +555,9 @@ fn colorPass(@builtin(global_invocation_id) gid : vec3<u32>) {
   let i = gid.x;
   if (i >= u.count) { return; }
   let nmeta_i = nmeta[i];
-  if (live[(nmeta_i >> 8u) & 0xffffu] == 0u) { return; }
-  writeColor(i, nmeta_i);
+  let lv = live[(nmeta_i >> 8u) & 0xffffu];
+  if (lv == 0u) { return; }
+  writeColor(i, nmeta_i, lv == 2u);
 }
 
 @compute @workgroup_size(256)
@@ -549,7 +565,7 @@ fn colorPassCompact(@builtin(global_invocation_id) gid : vec3<u32>) {
   let t = gid.x;
   if (t >= u.count) { return; }
   let i = slotForThread(t);
-  writeColor(i, nmeta[i]);
+  writeColor(i, nmeta[i], false);
 }
 
 struct VOut { @builtin(position) pos : vec4<f32> };

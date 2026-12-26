@@ -112,8 +112,11 @@ void main() {
   // Fora da faixa de altura sai pela MESMA porta, e pela mesma razão: quem sai
   // aqui não escreve profundidade, logo deixa de ocluir o que está atrás.
   bool zOff = aPos.z < uZRange.x || aPos.z > uZRange.y;
-  if (classOff || zOff
-      || (uUseMask == 1 && texelFetch(uLive, ivec2(slotId & 1023, slotId >> 10), 0).r == 0u)) {
+  // 0 hidden, 1 drawn, 2 drawn AND standing in for data still on its way.
+  uint lv = uUseMask == 1
+    ? texelFetch(uLive, ivec2(slotId & 1023, slotId >> 10), 0).r
+    : 1u;
+  if (classOff || zOff || lv == 0u) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 0.0;
     vColor = vec4(0.0);
@@ -213,7 +216,12 @@ void main() {
   // A world DIAMETER of 'pitch * 2 * sizeMultiplier', projected, clamped in
   // pixels. '-view.z' is the eye distance for a right-handed view matrix.
   float px = (aPitch / exp2(shrink)) * 2.0 * uSizeMul * uProjScale / max(-view.z, 1e-6);
-  gl_PointSize = clamp(px, uMinPx, uMaxPx);
+  // A STAND-IN may outgrow the clamp, by the same factor as FILL_SCALE in the
+  // compute shader and for the reason written there: its points are the only
+  // cover for a region whose detail is still in flight, and held to uMaxPx
+  // they are dots on background until it lands. The hardware point-size
+  // ceiling still applies after this, silently, which is the best available.
+  gl_PointSize = clamp(px, uMinPx, lv == 2u ? uMaxPx * 8.0 : uMaxPx);
 }`;
 
 export const FS_PICK = `#version 300 es

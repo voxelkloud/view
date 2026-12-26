@@ -28,6 +28,8 @@ import {
 // demand, in the one branch that needs it.
 import type { WebGPURenderer } from "three/webgpu";
 import { OctreeCut } from "./cut.js";
+import { createStandInScratch, markStandIns } from "./stand-in.js";
+import type { StandInScratch } from "./stand-in.js";
 import { orthoSampleClouds, type OrthoSample } from "./ortho.js";
 // The NUMBERS half, statically: every rasteriser sizes splats from these.
 import {
@@ -297,6 +299,13 @@ export interface ViewStats {
    */
   residentPoints: number;
   pendingAttach: number;
+  /**
+   * Drawn nodes covering for a selected descendant that has not landed yet,
+   * whose splats may therefore outgrow `maxPixelSize`. Zero once the picture
+   * has converged; non-zero is "what you see is coarser than what was asked
+   * for, and the difference is in flight".
+   */
+  standInNodes: number;
   /** True on frames where the reduced moving-camera budget was in force. */
   movingBudget: boolean;
   loading: number;
@@ -658,6 +667,10 @@ interface CloudHandle {
    */
   visible: Int32Array;
   replaceScratch: ReplaceScratch;
+  /** Which drawn nodes are covering for data still in flight. See `stand-in.ts`. */
+  readonly standIns: StandInScratch;
+  /** Reads {@link standIns}. Built once so the frame loop allocates nothing. */
+  readonly isStandIn: (index: number) => boolean;
   readonly inFlight: Map<number, AbortController>;
   /**
    * Nodes given up on after {@link MAX_LOAD_ATTEMPTS}. TERMINAL, and it has to
@@ -808,6 +821,7 @@ export class PointCloudView {
     slabs: 0,
     residentPoints: 0,
     pendingAttach: 0,
+    standInNodes: 0,
     movingBudget: false,
     loading: 0,
     maxLevel: 0,
@@ -1394,6 +1408,7 @@ export class PointCloudView {
     // and the root node's box IS `source.bounds`, so this reduces to a zero
     // corner and the cube extent — written out rather than assumed, so a format
     // whose root box is not the indexing volume still walks the right box.
+    const standIns = createStandInScratch(0);
     const root = hierarchy.root;
     if (material !== undefined) {
       material.uRootMin.value = {
@@ -1440,6 +1455,8 @@ export class PointCloudView {
       resident: new Set(),
       visible: new Int32Array(0),
       replaceScratch: createReplaceScratch(0),
+      standIns,
+      isStandIn: (i) => standIns.stamp[i] === standIns.epoch,
       inFlight: new Map(),
       failed: new Set(),
       attempts: new Map(),
@@ -2664,7 +2681,24 @@ export class PointCloudView {
       // Esconder é desenhar ZERO nós, não descarregar a nuvem. Os dados ficam
       // residentes, o octree continua a decidir o que seria visível, e voltar a
       // mostrar é um quadro — não um novo download de centenas de megabytes.
-      h.sink.setVisible(drawn.indices, h.hidden ? 0 : drawn.count);
+      // AFTER `drainPending`, so a node that landed this frame has already
+      // stopped being waited for. Zero in the settled state, and then the
+      // sink is handed no predicate at all.
+      const standIns = markStandIns(
+        h.hierarchy.nodeCount,
+        (i) => h.hierarchy.node(i),
+        h.selection.indices,
+        h.selection.count,
+        (i) => h.resident.has(i),
+        (i) => this.isExpected(h, i),
+        h.standIns,
+      );
+      this.stats.standInNodes = standIns;
+      h.sink.setVisible(
+        drawn.indices,
+        h.hidden ? 0 : drawn.count,
+        standIns > 0 ? h.isStandIn : undefined,
+      );
       h.sink.commit();
       h.splatSink?.setVisible(drawn.indices, h.hidden ? 0 : drawn.count);
       h.splatSink?.commit();
@@ -2871,6 +2905,19 @@ export class PointCloudView {
    * That is the existing behaviour and left alone deliberately; on a tileset it
    * is worth a look, and on an octree it cannot arise.
    */
+  /**
+   * Whether a selected, non-resident node is still worth covering for.
+   *
+   * False only when nothing will ever arrive: the tree says the node holds no
+   * points, or it has no payload of its own. A FAILED node answers true on purpose — see
+   * `markStandIns`.
+   */
+  private isExpected(h: CloudHandle, i: number): boolean {
+    const node = h.hierarchy.node(i);
+    if (node === undefined || node.numPoints === 0) return false;
+    return h.reader.hasPayload(node);
+  }
+
   private drawList(h: CloudHandle): { indices: Int32Array; count: number } {
     const tree = h.hierarchy as unknown as ReplaceTreeView;
     if (tree.nodeReplaces === undefined) {
