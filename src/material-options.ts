@@ -67,9 +67,19 @@ export interface PointMaterialOptions {
   /** Device pixels. Below ~1 a splat starts dropping out of rasterisation. */
   readonly minPixelSize?: number;
   /**
-   * Device pixels. This is a FILL-RATE control disguised as a taste control: at
-   * 3M points a 2 px mean splat is ~7.6x overdraw at 1080p, 3 px is 17x and
-   * 5 px is 47x.
+   * Device pixels. Default 16. The ceiling on a splat where the DATA has run
+   * out: a camera pushed past the cloud's own resolution sees points this
+   * wide and no wider, rather than blobs.
+   *
+   * It is not what limits fill rate in the ordinary case, though it reads like
+   * it should: a splat is two point pitches wide, the scheduler refines until
+   * a pitch is about `targetScreenError` pixels, and so a converged picture
+   * sits near 3 px whatever this says. It bites only at the leaves. At 8,
+   * which is what it used to be, the leaves of autzen seen from 100 m left a
+   * regular grid of pinholes over 3% of the frame; 16 closes them.
+   *
+   * A node that is covering for detail still in flight may exceed this, by a
+   * fixed factor of four — see `stand-in.ts`.
    */
   readonly maxPixelSize?: number;
   /** CRS units, for the elevation ramp. */
@@ -87,7 +97,7 @@ export function resolvePointMaterialOptions(
     colorMode: o.colorMode ?? { kind: "rgb" },
     sizeMultiplier: o.sizeMultiplier ?? 1,
     minPixelSize: o.minPixelSize ?? 1,
-    maxPixelSize: o.maxPixelSize ?? 8,
+    maxPixelSize: o.maxPixelSize ?? 16,
     elevationRange: o.elevationRange ?? [0, 1],
     scalarRange: o.scalarRange ?? [0, 1],
   };

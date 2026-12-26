@@ -23,10 +23,17 @@ view.setSize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
 
 const tick = () => {
   requestAnimationFrame(tick);
-  view.renderFrame();
+  // Draws only when the picture would change: the camera moved, something is
+  // streaming, a setter was called. A still camera over a loaded cloud costs
+  // nothing. `view.renderFrame()` draws unconditionally if you want that.
+  view.renderIfNeeded();
 };
 tick();
 ```
+
+If you change something the view only draws — animate a model in `view.scene`,
+move a parent of the camera — call `view.invalidate()` so the next
+`renderIfNeeded()` picks it up.
 
 `view.camera` and `view.scene` are the three objects, so OrbitControls and every
 other add-on attach normally.

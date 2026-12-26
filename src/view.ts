@@ -854,6 +854,8 @@ export class PointCloudView {
   private readonly movingSettleFrames: number;
   /** Camera world matrix as of the last frame, to detect motion without an API. */
   private readonly lastCam = new Float64Array(16);
+  /** The projection as of the last frame: fov, aspect and zoom all land here. */
+  private readonly lastProj = new Float64Array(16);
   /** Frames since the camera last changed. */
   private stillFrames = 0;
   /** `lodOptions`, or a budget-reduced copy while the camera is moving. */
@@ -2438,10 +2440,6 @@ export class PointCloudView {
     this.dirty = true;
   }
 
-  invalidate(): void {
-    this.dirty = true;
-  }
-
   /**
    * The rung in force, and whether anything is still choosing it.
    *
@@ -2814,8 +2812,85 @@ export class PointCloudView {
     this.stats.maxLevel = maxLevel;
     this.stats.limitedBy = limitedBy;
     this.stats.achievedScreenError = achievedScreenError;
+    // AFTER the near/far write above, so the frame's own adjustment to the
+    // projection is not mistaken for the app changing it.
+    this.lastProj.set(this.camera.projectionMatrix.elements);
     this.dirty = false;
     return true;
+  }
+
+  /**
+   * Mark the picture stale. For changes the view cannot see for itself.
+   *
+   * The view notices its own camera moving, its own setters, and its own
+   * streaming. It does not notice what the app does to objects it merely
+   * draws: a model animated in the scene, a parent of the camera moved, a
+   * material uniform written directly. Call this after any of those when
+   * rendering through {@link renderIfNeeded}.
+   */
+  invalidate(): void {
+    this.dirty = true;
+  }
+
+  /**
+   * Whether {@link renderFrame} would draw a different picture than the one
+   * on screen.
+   *
+   * True while the camera is moving, while anything is streaming, decoding or
+   * waiting to retry, after any setter, and while automatic quality still has
+   * something to measure. False for a still camera over a converged cloud —
+   * which is most of the time anyone spends looking at one, and the time a
+   * loop that draws regardless spends re-rasterising millions of points into
+   * the frame it already has.
+   */
+  get needsRender(): boolean {
+    if (!this.initialized || this.disposed || this.lostInfo !== undefined) return false;
+    if (this.dirty) return true;
+    // The same test `renderFrame` runs, against the same snapshot. Local
+    // position and quaternion, for the reason written there.
+    const cp = this.camera.position;
+    const cq = this.camera.quaternion;
+    const c = this.lastCam;
+    if (
+      c[0] !== cp.x || c[1] !== cp.y || c[2] !== cp.z ||
+      c[3] !== cq.x || c[4] !== cq.y || c[5] !== cq.z || c[6] !== cq.w
+    ) {
+      return true;
+    }
+    const pe = this.camera.projectionMatrix.elements;
+    for (let i = 0; i < 16; i++) if (pe[i] !== this.lastProj[i]) return true;
+    // The reduced moving budget is restored a few frames AFTER the camera
+    // rests, and those frames have to happen for it to be restored.
+    if (this.movingBudgetScale < 1 && this.stillFrames < this.movingSettleFrames) return true;
+    // GPU timings come back a few frames after the passes they measured.
+    if (this.options.gpuTiming === true) return true;
+    if (this.auto !== undefined && !this.auto.settled) return true;
+    for (const h of this.clouds) {
+      // Decoded nodes waiting for the upload budget, failures waiting out a
+      // backoff that is counted in frames, and hierarchy pages whose arrival
+      // nothing announces. A fetch in flight is NOT here: its landing marks
+      // the view dirty, and until then no frame would differ.
+      if (h.pending.length > 0 || h.retryAt.size > 0 || h.selection.needsExpandCount > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * {@link renderFrame}, skipped when the picture would not change.
+   *
+   * The loop to write is the obvious one — call this every animation frame and
+   * let it decide. Returns whether it drew.
+   */
+  renderIfNeeded(): boolean {
+    if (!this.needsRender) {
+      // The next frame follows a gap, not a slow frame, and automatic quality
+      // must not be told otherwise.
+      this.lastFrameAt = 0;
+      return false;
+    }
+    return this.renderFrame();
   }
 
   /**

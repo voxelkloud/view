@@ -132,6 +132,20 @@ describe("QualityController", () => {
     expect(c.current).toBe(2);
   });
 
+  it("is settled only with a full window at its ceiling", () => {
+    const c = new QualityController({ startIndex: 2, maxIndex: 2 });
+    expect(c.settled).toBe(false);
+    drive(c, 16.7, 400);
+    expect(c.settled).toBe(true);
+  });
+
+  it("is not settled below its ceiling, so an upshift can still be earned", () => {
+    const c = new QualityController({ startIndex: 1, maxIndex: 3 });
+    drive(c, 16.7, 150);
+    expect(c.current).toBe(1);
+    expect(c.settled).toBe(false);
+  });
+
   it("steps down when the typical frame misses the display", () => {
     const c = new QualityController({ startIndex: 3 });
     // 33 ms on a 60 Hz panel is every frame going to the second vsync.

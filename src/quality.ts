@@ -262,6 +262,23 @@ export class QualityController {
     return QUALITY_LEVELS[this.index]!;
   }
 
+  /**
+   * True once there is nothing more a still, converged picture can teach it.
+   *
+   * That takes two things: a full window measured at the current rung, and no
+   * rung left to climb back to. The second is what keeps a device that was
+   * pushed down during a drag from being frozen there — an upshift is earned
+   * by a clean run, and a renderer that stops drawing the moment the camera
+   * rests never runs one.
+   */
+  get settled(): boolean {
+    return (
+      this.settle === 0 &&
+      this.intervals.length >= this.windowSize &&
+      this.index >= this.maxIndex
+    );
+  }
+
   /** The refresh period the controller believes it is aiming at. */
   get estimatedRefreshMs(): number {
     return this.refreshMs;

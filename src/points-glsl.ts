@@ -221,7 +221,7 @@ void main() {
   // cover for a region whose detail is still in flight, and held to uMaxPx
   // they are dots on background until it lands. The hardware point-size
   // ceiling still applies after this, silently, which is the best available.
-  gl_PointSize = clamp(px, uMinPx, lv == 2u ? uMaxPx * 8.0 : uMaxPx);
+  gl_PointSize = clamp(px, uMinPx, lv == 2u ? uMaxPx * 4.0 : uMaxPx);
 }`;
 
 export const FS_PICK = `#version 300 es

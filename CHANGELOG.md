@@ -1,5 +1,54 @@
 # @voxelkloud/view
 
+## Unreleased
+
+### A zoom no longer falls apart into dots while the detail loads
+
+After a zoom jump the picture is drawn from whatever coarse nodes are already
+on the GPU, and `maxPixelSize` held each of their points to 8 px — so a surface
+turned into dots on background for as long as the finer nodes took to arrive,
+then filled in. Measured on autzen, jumping the camera 10x closer:
+
+| | picture missing right after the jump | hole-seconds until converged |
+| --- | --- | --- |
+| before | 63.7% | 6.44 |
+| after, WebGPU | 0.1% | 0.013 |
+| after, WebGL 2 | 0.1% | 0.013 |
+
+A drawn node that is the nearest resident ancestor of a selected node still in
+flight is now a STAND-IN, and its splats may grow to four times `maxPixelSize`:
+the region reads as a coarse closed surface and sharpens, which is what a
+streaming viewer is supposed to do. The clamp still applies where the data
+itself has run out. `stats.standInNodes` says how many nodes are covering.
+
+### `maxPixelSize` defaults to 16
+
+At 8 the leaves of a cloud seen up close left a regular grid of pinholes — 3%
+of the frame on autzen from 100 m. It is not a fill-rate control in the
+ordinary case: a splat is two pitches wide and the scheduler refines to about
+`targetScreenError` px, so a converged picture never reaches it. Pass
+`material: { maxPixelSize: 8 }` for the old look.
+
+### Render on demand
+
+`view.renderIfNeeded()` draws only when the picture would change, and
+`view.needsRender` says whether it would. Every loop so far called
+`renderFrame()` on each animation frame and re-rasterised the whole budget into
+a frame that was already on screen. Measured over a load, a zoom and five
+seconds of rest: 4,875 animation frames, 76 drawn, none at rest.
+`view.invalidate()` marks the picture stale for changes the view cannot see.
+
+Automatic quality keeps drawing until it has a full measurement window at its
+ceiling rung, so a device pushed down a rung during a drag can still earn it
+back.
+
+### `dispose()` releases what it used to leak
+
+- The point reader, and with it the COPC decode worker pool: one pool leaked
+  per cloud swap or remount.
+- Everything `init()` created when `dispose()` ran while it was still awaiting
+  the adapter. The second `dispose()` returned early and the device lived on.
+
 ## 0.6.0
 
 ### WebGL 2 stops being unusable
