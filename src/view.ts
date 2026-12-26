@@ -677,6 +677,14 @@ interface CloudHandle {
    * be earned: a node in here is a permanent hole in the picture.
    */
   readonly failed: Set<number>;
+  /**
+   * Nodes that loaded and turned out to hold no points, so there is nothing
+   * to attach and nothing to fetch again. The tree said they had points; a
+   * reader filtering by GPS time can still find none of them in its window —
+   * a node holding two passes either side of it — and without this the node
+   * would be fetched again on every frame it stays selected.
+   */
+  readonly empty: Set<number>;
   /** Load attempts so far, per node. Cleared the moment one succeeds. */
   readonly attempts: Map<number, number>;
   /**
@@ -1469,6 +1477,7 @@ export class PointCloudView {
       isStandIn: (i) => standIns.stamp[i] === standIns.epoch,
       inFlight: new Map(),
       failed: new Set(),
+      empty: new Set(),
       attempts: new Map(),
       retryAt: new Map(),
       pending: [],
@@ -3005,11 +3014,12 @@ export class PointCloudView {
   /**
    * Whether a selected, non-resident node is still worth covering for.
    *
-   * False only when nothing will ever arrive: the tree says the node holds no
-   * points, or it has no payload of its own. A FAILED node answers true on purpose — see
+   * False only when nothing will ever arrive: the node loaded empty, the tree
+   * says it holds no points, or it has no payload of its own. A FAILED node answers true on purpose — see
    * `markStandIns`.
    */
   private isExpected(h: CloudHandle, i: number): boolean {
+    if (h.empty.has(i)) return false;
     const node = h.hierarchy.node(i);
     if (node === undefined || node.numPoints === 0) return false;
     return h.reader.hasPayload(node);
@@ -3112,7 +3122,8 @@ export class PointCloudView {
         h.resident.has(i) ||
         h.inFlight.has(i) ||
         h.queued.has(i) ||
-        h.failed.has(i)
+        h.failed.has(i) ||
+        h.empty.has(i)
       ) {
         continue;
       }
@@ -3233,6 +3244,10 @@ export class PointCloudView {
       const p = h.pending[n]!;
       n++;
       h.queued.delete(p.index);
+      if (p.data.numPoints === 0) {
+        h.empty.add(p.index);
+        continue;
+      }
       const pitch = pitchOf(h.hierarchy, p.index, p.level);
       // The floor moves DOWNWARD here too, not only as the hierarchy grows: a
       // driver that measures a tile's pitch from its decoded points can only

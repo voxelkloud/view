@@ -52,6 +52,13 @@ correctly, and those want porting before the dev dependency moves.
 
 It exported `"0.0.0"` from every release so far.
 
+### A node that loads empty is not fetched again
+
+A node the tree says has points can still decode to none — a COPC node holding
+two passes either side of a GPS-time window is the ordinary case. Nothing was
+attached, so it never became resident, and it was requested again on every
+frame it stayed selected. It is now remembered as empty.
+
 ### `dispose()` releases what it used to leak
 
 - The point reader, and with it the COPC decode worker pool: one pool leaked
