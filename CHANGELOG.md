@@ -1,5 +1,22 @@
 # @voxelkloud/view
 
+## Unreleased
+
+### The app can say where the near plane goes
+
+The view sets `camera.near` to ten point pitches and overwrote anything the app
+set instead. On a dense scan that is centimetres. On a sparse one it is not: a
+cloud whose finest level is declared at 2.27 m — autzen as COPC — has its near
+plane at 22.7 m, and a camera flown lower than that sees the ground vanish with
+nothing the caller could do about it.
+
+`nearFar` on the view options takes the rule's own knobs
+(`nearSpacingMultiple`, `minNear`, `maxNear`, `farHeadroom`, `minFarSpan`), or
+`false` to leave `near` and `far` entirely to the app. The default is
+unchanged. A `maxNear` or `minNear` you name is honoured exactly; the 2x
+hysteresis that stops the projection changing every frame no longer applies to
+a bound that was asked for.
+
 ## 1.0.0
 
 ### A zoom no longer falls apart into dots while the detail loads

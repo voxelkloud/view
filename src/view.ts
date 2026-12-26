@@ -50,6 +50,7 @@ import {
 } from "./stream-policy.js";
 import type { DepthRange } from "./lod/frustum.js";
 import { suggestNearFar } from "./lod/metric.js";
+import type { NearFarOptions } from "./lod/metric.js";
 import {
   createLodScratch,
   createLodSelection,
@@ -374,6 +375,25 @@ export interface PointCloudViewOptions {
    * spike follows resident node count rather than anything being drawn.
    */
   readonly maxAttachBytesPerFrame?: number;
+  /**
+   * How the view chooses `camera.near` and `camera.far`, or `false` to leave
+   * both to the app.
+   *
+   * By default the near plane sits ten point pitches from the eye — ten times
+   * the finest spacing currently selected — which is what keeps a 24-bit depth
+   * buffer resolving neighbouring points across a survey kilometres deep. The
+   * price is that nothing nearer than that is drawn. On a dense scan it is
+   * centimetres and nobody meets it. On a sparse one it is not: a cloud whose
+   * finest level is declared at 2.27 m has its near plane at 22.7 m, and a
+   * camera flown lower than that sees the ground vanish.
+   *
+   * Pass options to move the rule — `nearSpacingMultiple: 2`, or a `maxNear`
+   * in metres for a walk-through — and see `suggestNearFar` for what each
+   * trades. Pass `false` when the app owns the frustum: the view then never
+   * writes `near` or `far`, and the app calls `updateProjectionMatrix()` itself
+   * after changing them.
+   */
+  readonly nearFar?: NearFarOptions | false;
   /**
    * A whole-payload decompressor, for a driver that needs one supplied from
    * outside: a BROTLI Potree cloud or a zstandard EPT one, neither of which any
@@ -2663,13 +2683,7 @@ export class PointCloudView {
       // frustum and the render frustum are the same matrix within a frame. The
       // reference writes camera.near at the END of its traversal, closing an
       // oscillating feedback loop on a stationary camera.
-      const viewDepth = this.camera.position.distanceTo(this.targetFor(0)) * 2;
-      const { near, far } = suggestNearFar(h.prevMinSpacing, viewDepth);
-      if (near / this.camera.near > 2 || this.camera.near / near > 2) {
-        this.camera.near = near;
-        this.camera.far = Math.max(far, near + 10);
-        this.camera.updateProjectionMatrix();
-      }
+      this.applyNearFar(h.prevMinSpacing);
 
       this.buildCameraState(h);
 
@@ -2920,6 +2934,32 @@ export class PointCloudView {
       return false;
     }
     return this.renderFrame();
+  }
+
+  /**
+   * Write `camera.near` and `camera.far` from the finest pitch last selected,
+   * unless the app has taken the frustum for itself. See the `nearFar` option.
+   *
+   * Only when the answer has moved by more than 2x: a near plane that follows
+   * every small change in the selection changes the projection every frame,
+   * and with it every depth the frame before wrote.
+   */
+  private applyNearFar(minPointSpacingWorld: number): void {
+    const options = this.options.nearFar;
+    if (options === false) return;
+    const viewDepth = this.camera.position.distanceTo(this.targetFor(0)) * 2;
+    const { near, far } = suggestNearFar(minPointSpacingWorld, viewDepth, options);
+    // A bound the app NAMED is not subject to the hysteresis. Asked for a near
+    // plane no farther than half a metre, a camera sitting at one metre is
+    // exactly 2x away from the answer — inside the dead band, and wrong.
+    const outOfBounds =
+      this.camera.near > (options?.maxNear ?? Infinity) ||
+      this.camera.near < (options?.minNear ?? 0);
+    if (outOfBounds || near / this.camera.near > 2 || this.camera.near / near > 2) {
+      this.camera.near = near;
+      this.camera.far = Math.max(far, near + 10);
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   /**
