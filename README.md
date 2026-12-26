@@ -113,6 +113,36 @@ elimination rather than guessed: pinning the splat to 1 px left INP unchanged
 (so not fill rate), a 3-vertex envelope left it unchanged (so not per-vertex),
 and a sweep showed INP linear in instance count.
 
+### Known limits
+
+**Safari's WebGPU is slow on the one Mac it was measured on.** Safari 27 has
+WebGPU and `"auto"` picks compute there, which draws the right picture — but
+on an Intel MacBook Pro (Radeon Pro 5300M, 2560x1440, autzen, automatic
+quality on) it is the slowest way to draw it:
+
+| | close-up frames per second |
+| --- | --- |
+| Safari 27, compute (WebGPU) | 8–15 |
+| Safari 27, points (WebGL 2) | 22–23 |
+| Chrome, compute (WebGPU) | 33–43 |
+
+Same GPU in all three rows: Safari's adapter reports the Radeon, not the
+integrated chip. The cause is not known, and one Intel Mac is not evidence
+about Apple Silicon, so the default is unchanged. If your users are on Safari
+and it matters, pin the fast path:
+
+```ts
+createPointCloudView({ canvas, sinkMode: "points" });
+```
+
+**The instanced path still shows holes for a moment after a zoom.** Compute,
+points and the compact dispatch let a coarse node that is covering for detail
+still in flight outgrow `maxPixelSize`, so a zoom reads as a soft surface that
+sharpens. The instanced path does not: about a third of the final picture is
+background until the detail lands. It is the last fallback — reached only with
+neither WebGPU nor WebGL 2, or when pinned — and it converges to the same
+picture.
+
 ### Watch them load, frame by frame
 
 [**Convergence race →**](https://voxelkloud.github.io/#measurements)

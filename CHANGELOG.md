@@ -26,7 +26,19 @@ node to carry the flag, and 49% of the final picture was still background right
 after the jump. The flag now rides in the top bit of the table's slot column.
 
 The instanced rasteriser — the last fallback, reached only with neither WebGPU
-nor WebGL 2 — still has the old behaviour.
+nor WebGL 2 — still has the old behaviour: about a third of the final picture
+is background right after a zoom, until the detail lands. A known limit, listed
+in the README.
+
+### Known: Safari's WebGPU is slow on an Intel Mac
+
+Not a change, a measurement. Safari 27 has WebGPU, `"auto"` picks compute
+there, and the picture is correct — but on an Intel MacBook Pro with a Radeon
+Pro 5300M, close up on autzen with automatic quality on, it runs at 8–15 fps
+where Safari's own WebGL 2 runs at 22–23 and Chrome's WebGPU at 33–43. Safari's
+adapter reports the Radeon, so it is not the integrated GPU. The cause is not
+known and Apple Silicon was not measured, so the default stays;
+`sinkMode: "points"` is the way out, and the README says so.
 
 ## 1.0.0
 
