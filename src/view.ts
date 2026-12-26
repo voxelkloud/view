@@ -1555,7 +1555,10 @@ export class PointCloudView {
    *  which on autzen is 22x taller than the data and would aim at empty sky. */
   frameCloud(index = 0): void {
     const h = this.clouds[index];
-    if (h === undefined) return;
+    if (h === undefined) {
+      if (this.modelAsAnchor(index) !== undefined) this.frameClouds();
+      return;
+    }
     const b = h.source.tightBoundingBox;
     // A caixa JÁ NA CENA: uma nuvem colocada noutro sistema tem a sua caixa
     // rodada e escalada, e enquadrá-la pelos números crus apontaria a câmera
@@ -1579,7 +1582,7 @@ export class PointCloudView {
   private allCloudsBox():
     | { min: [number, number, number]; max: [number, number, number] }
     | undefined {
-    if (this.clouds.length === 0) return undefined;
+    if (this.clouds.length === 0) return this.modelBox;
     const min: [number, number, number] = [Infinity, Infinity, Infinity];
     const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     const box = new Float64Array(6);
@@ -1639,7 +1642,7 @@ export class PointCloudView {
    */
   groundZ(index = 0): number | undefined {
     const h = this.clouds[index];
-    if (h === undefined) return undefined;
+    if (h === undefined) return this.modelAsAnchor(index)?.min[2];
     const relative = h.groundLevel.get();
     if (relative === undefined) return undefined;
     // Cloud-relative to scene: the frame carries that, and it is the identity
@@ -1650,7 +1653,12 @@ export class PointCloudView {
   /** Where `frameCloud` aims — the orbit target for controls. */
   targetFor(index = 0): Vector3 {
     const h = this.clouds[index];
-    if (h === undefined) return new Vector3();
+    if (h === undefined) {
+      const m = this.modelAsAnchor(index);
+      return m === undefined
+        ? new Vector3()
+        : new Vector3((m.min[0] + m.max[0]) / 2, (m.min[1] + m.max[1]) / 2, (m.min[2] + m.max[2]) / 2);
+    }
     const b = h.source.tightBoundingBox;
     const c = { x: 0, y: 0, z: 0 };
     h.object.frame().absToScene(
@@ -1738,7 +1746,28 @@ export class PointCloudView {
     this.scene.updateMatrixWorld(true);
     const g = trianglesFromObject(model as unknown as Parameters<typeof trianglesFromObject>[0]);
     this.deviationBvh = buildTriangleBvh(g.tris, g.features);
+    this.modelBox = boxOfTriangles(g.tris);
     return this.deviationBvh.triCount;
+  }
+
+  /**
+   * A caixa do MODELO em cena, guardada por {@link setModel}.
+   *
+   * É o que responde por uma cena SEM nuvem nenhuma — uma prancha convertida
+   * que se abre sozinha. `targetFor`, `groundZ` e `frameClouds` respondem
+   * pelo índice 0 como se o modelo fosse a nuvem: o centro dele é o alvo de
+   * órbita, o piso dele é o chão do basemap, e é ele que se enquadra. Sem
+   * isto cada um devolvia a origem ou `undefined`, e um visualizador escrito
+   * à volta da nuvem 0 abria uma tela vazia sobre um modelo que estava lá.
+   *
+   * Só vale quando NÃO HÁ nuvens: com uma nuvem na cena, é ela que define a
+   * origem, o chão e o enquadramento, e o modelo é convidado.
+   */
+  private modelBox: { min: [number, number, number]; max: [number, number, number] } | undefined;
+
+  /** O modelo a fazer de nuvem 0 — ver {@link modelBox}. */
+  private modelAsAnchor(index: number): typeof this.modelBox {
+    return index === 0 && this.clouds.length === 0 ? this.modelBox : undefined;
   }
 
   /**
@@ -3452,4 +3481,24 @@ export function createPointCloudView(
   options: PointCloudViewOptions,
 ): PointCloudView {
   return new PointCloudView(options);
+}
+
+/**
+ * A caixa de um conjunto de triângulos em cena. `undefined` sem geometria —
+ * que é diferente de uma caixa nula, e é o que `modelBox` quer saber.
+ */
+function boxOfTriangles(
+  tris: Float32Array,
+): { min: [number, number, number]; max: [number, number, number] } | undefined {
+  if (tris.length < 3) return undefined;
+  const min: [number, number, number] = [Infinity, Infinity, Infinity];
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < tris.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      const v = tris[i + k]!;
+      if (v < min[k]!) min[k] = v;
+      if (v > max[k]!) max[k] = v;
+    }
+  }
+  return { min, max };
 }

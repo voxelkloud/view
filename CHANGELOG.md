@@ -32,6 +32,18 @@ mesh pipeline to reuse instead of re-deriving a cross product.
 `fetchOrthoBitmap`, `PACKAGE_UP`, `DEFAULT_ORTHO_INSET_M` and the `RoomOrtho*`,
 `WallRect` and `WallQuad` types come with it.
 
+### A model with no cloud answers for cloud 0
+
+A converted floor plan opens on its own, with no point cloud beside it. A
+viewer written around cloud 0 asked the view where to orbit, where the ground
+was and what to frame, and was told the origin, `undefined` and nothing — an
+empty screen over a model that was right there.
+
+With no cloud in the scene, the model handed to `setModel` now answers:
+`targetFor(0)` is its centre, `groundZ(0)` its floor, and `frameCloud(0)` and
+`frameClouds()` frame it. With any cloud present nothing changes — the cloud
+defines origin, ground and framing, and the model is a guest.
+
 ### `compactDispatch` no longer shows holes after a zoom
 
 1.0 fixed the dots-on-background a zoom jump left while detail streamed in, by
