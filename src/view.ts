@@ -42,7 +42,7 @@ import type { PointMaterialOptions } from "./material-options.js";
 // `NodeMaterial` out of TSL, so importing it for its value is what pulled the
 // whole WebGPU build into bundles that only ever drew through raw WebGL 2.
 import type { PointCloudMaterial, createPointMaterial } from "./material.js";
-import { extractFrustumPlanes, intersectsAabb } from "./lod/frustum.js";
+import { depthRangeOf, extractFrustumPlanes, intersectsAabb } from "./lod/frustum.js";
 import {
   MAX_LOAD_ATTEMPTS,
   nextRetryFrame,
@@ -979,7 +979,23 @@ export class PointCloudView {
   /** What actually drew, after capability resolution. Public so a caller can
    *  see that a compute request fell back rather than guess from a frame time. */
   rasterizer: "compute" | "points" | "instanced" = "instanced";
-  private depthRange: DepthRange = "minus-one-to-one";
+  /**
+   * The depth convention of the matrix the camera holds RIGHT NOW.
+   *
+   * It used to be a field set once per rasteriser, and both settings that
+   * mattered were wrong. Compute declared "zero-to-one" because WebGPU is —
+   * but the camera's matrix stays -1..1 on that path, which has no three
+   * renderer to switch it, so the scheduler culled every node between `near`
+   * and twice `near`. A 17,500-point cloud close to the camera drew 1,500 and
+   * reported itself complete. And the instanced path compared against 2000,
+   * which is three's WebGL constant, so it had the two answers swapped.
+   *
+   * The DRAW was never affected: the compute sink and the overlay remap the
+   * matrix themselves (`toZeroToOneDepth`). Only the selection read it raw.
+   */
+  private get depthRange(): DepthRange {
+    return depthRangeOf(this.camera.coordinateSystem);
+  }
   private frame = 0;
   private initialized = false;
   private disposed = false;
@@ -1124,10 +1140,6 @@ export class PointCloudView {
               ...edlOpts,
             });
             this.rasterizer = "compute";
-            // WebGPU clip space is 0..1 in z, always. It used to be read off
-            // `renderer.coordinateSystem`; with no renderer the answer is the
-            // API, and the API does not vary.
-            this.depthRange = "zero-to-one";
           }
         }
       } catch {
@@ -1160,7 +1172,6 @@ export class PointCloudView {
         });
         this.gl = gl;
         this.rasterizer = "points";
-        this.depthRange = "minus-one-to-one";
       }
     }
 
@@ -1188,11 +1199,6 @@ export class PointCloudView {
       this.threeRenderer = renderer;
       this.rasterizer = "instanced";
       ({ createPointMaterial: this.makeMaterial } = await import("./material.js"));
-      // Read AFTER init: three constructs a Camera with the WebGL convention
-      // and `render` overwrites it at first render, so the camera is not a
-      // trustworthy source for this.
-      this.depthRange =
-        renderer.coordinateSystem === 2000 ? "zero-to-one" : "minus-one-to-one";
       if (this.options.edl !== undefined) {
         const { createEdlPipeline } = await import("./edl.js");
         this.edl = createEdlPipeline(renderer, this.scene, this.camera, this.options.edl);

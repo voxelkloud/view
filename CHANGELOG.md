@@ -52,6 +52,21 @@ correctly, and those want porting before the dev dependency moves.
 
 It exported `"0.0.0"` from every release so far.
 
+### Nothing between `near` and twice `near` is culled any more
+
+On the compute path the scheduler read the camera's projection as WebGPU depth
+(0..1), because that is the API it draws with. But three builds a camera for
+WebGL depth (-1..1) and only its own renderer switches it, and that path has no
+three renderer — so the near plane the SCHEDULER culled against sat at roughly
+twice `near`, and every node in between was dropped before it was ever
+requested. A 17,500-point cloud close to the camera drew 1,500 and reported
+`limitedBy: "complete"`. The draw itself was always right; only the selection
+was wrong.
+
+The convention is now read off the camera each frame (`depthRangeOf`, exported
+from `@voxelkloud/view/lod`). That also fixes the instanced path, which
+compared against three's WebGL constant and had the two answers swapped.
+
 ### A node that loads empty is not fetched again
 
 A node the tree says has points can still decode to none — a COPC node holding

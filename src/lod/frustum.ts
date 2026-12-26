@@ -6,14 +6,33 @@
 /**
  * Which clip-space depth convention `clipFromWorld` was built for.
  *
- * There is NO DEFAULT and there never will be. three constructs a `Camera` with
- * `WebGLCoordinateSystem` and then `Renderer.render` OVERWRITES it to the
- * backend's value at first render — so read it from `renderer.coordinateSystem`
- * AFTER `init()`, never from the camera. Using the WebGL near plane against a
- * WebGPU matrix does not fail loudly: it puts one plane in the wrong place, and
- * the bug presents as flicker near the camera.
+ * There is NO DEFAULT and there never will be. It is a property of the MATRIX,
+ * not of the API that will eventually draw: read it off whatever built the
+ * matrix, at the moment the matrix is read — see {@link depthRangeOf}. Using
+ * one convention's near plane against the other's matrix does not fail loudly.
+ * It puts one plane in the wrong place: read a -1..1 matrix as 0..1 and
+ * everything between `near` and twice `near` is culled.
  */
 export type DepthRange = "zero-to-one" | "minus-one-to-one";
+
+/** three's `WebGPUCoordinateSystem`. Spelled here because `lod/` imports nothing. */
+const WEBGPU_COORDINATE_SYSTEM = 2001;
+
+/**
+ * The depth range of the projection a camera is CURRENTLY holding, from its
+ * `coordinateSystem`.
+ *
+ * The camera, and not the backend, because the camera is what built the
+ * matrix. three constructs every camera for WebGL (2000, depth -1..1) and only
+ * its own renderer ever switches one to WebGPU (2001, depth 0..1) — so a path
+ * that draws with WebGPU but without three's renderer still holds a -1..1
+ * matrix, and answering "zero-to-one" because the API is WebGPU is exactly the
+ * mistake this replaces. Asked per frame rather than cached, since three flips
+ * the camera at its first render and an app may hand over a camera of its own.
+ */
+export function depthRangeOf(coordinateSystem: number): DepthRange {
+  return coordinateSystem === WEBGPU_COORDINATE_SYSTEM ? "zero-to-one" : "minus-one-to-one";
+}
 
 /**
  * - `Outside` — behind at least one plane. Cull, and prune the whole subtree.

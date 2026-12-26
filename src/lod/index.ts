@@ -9,6 +9,7 @@ export {
   Containment,
   FRUSTUM_PLANE_FLOATS,
   classifyAabb,
+  depthRangeOf,
   extractFrustumPlanes,
   intersectsAabb,
 } from "./frustum.js";
