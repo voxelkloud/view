@@ -380,7 +380,7 @@ export interface PointCloudViewOptions {
    * current browser can decode on its own.
    *
    * ```ts
-   * const { brotliDecompress } = await import("@voxelkloud/loader/brotli");
+   * const { brotliDecompress } = await import("@voxelkloud/format-potree/brotli");
    * ```
    *
    * Passed straight through to the reader factory `addCloud` was given.
