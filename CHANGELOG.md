@@ -1,6 +1,6 @@
 # @voxelkloud/view
 
-## Unreleased
+## 1.0.0
 
 ### A zoom no longer falls apart into dots while the detail loads
 
@@ -82,6 +82,16 @@ frame it stayed selected. It is now remembered as empty.
   per cloud swap or remount.
 - Everything `init()` created when `dispose()` ran while it was still awaiting
   the adapter. The second `dispose()` returned early and the device lived on.
+
+### Known limits
+
+- Safari 27 on an Intel Mac draws slowly close up on WebGPU: 3 to 5 fps against
+  19 to 21 on WebGL 2, at a fixed 3M points, 2560x1440, automatic quality off.
+  `sinkMode: "points"` is the way out.
+- `sinkMode: "arena"` and `compactDispatch` can still show gaps right after a
+  zoom; the stand-ins above cover the other paths.
+- `camera.near` is set by the view, at ten times the finest spacing.
+- Not tested: Firefox, phones, and Safari on Apple silicon.
 
 ## 0.6.0
 
