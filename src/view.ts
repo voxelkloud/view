@@ -1189,6 +1189,14 @@ export class PointCloudView {
       }
     }
 
+    // DISPOSED WHILE THIS WAS AWAITING. Everything above was created after
+    // `dispose` had already run and found nothing to release, so it is released
+    // here — and the view stays uninitialised, which is what makes
+    // `renderFrame` and `addCloud` on it the no-ops they already are.
+    if (this.disposed) {
+      this.releaseGpu();
+      return;
+    }
     this.initialized = true;
     // LAST, because every signal it reads is decided above: which rasteriser
     // won, and what the adapter admitted to being. Seeding quality before this
@@ -3237,12 +3245,13 @@ export class PointCloudView {
   }
 
   dispose(): void {
-    this.raster?.dispose();
-    this.raster = undefined;
-    this.pointsRaster?.dispose();
-    this.pointsRaster = undefined;
-    this.overlay?.dispose();
-    this.overlay = undefined;
+    // UNGATED, and first. `init` awaits an adapter, a device and possibly a
+    // dynamic import, and a view disposed during any of those — a component
+    // unmounted before its effect settled, which is the ordinary case under
+    // React strict mode — creates its GPU objects AFTER this ran. `init` calls
+    // back in here when it notices, and the early return below must not stand
+    // between that call and the device it has to destroy.
+    this.releaseGpu();
     if (this.disposed) return;
     this.disposed = true;
     for (const h of this.clouds) {
@@ -3250,6 +3259,10 @@ export class PointCloudView {
       h.inFlight.clear();
       h.pending.length = 0;
       h.queued.clear();
+      // The view called `openPoints`, so the reader is the view's to release.
+      // For COPC and EPT it holds the decode workers, and a page that swaps
+      // clouds or remounts leaked a pool of them per view until this.
+      h.reader.dispose();
       h.sink.dispose();
       h.cut.dispose();
       h.computeSink?.dispose();
@@ -3258,6 +3271,17 @@ export class PointCloudView {
       this.scene.remove(h.object);
     }
     this.clouds.length = 0;
+    this.releaseGpu();
+  }
+
+  /** Everything `init` creates. Idempotent, so both callers can be careless. */
+  private releaseGpu(): void {
+    this.raster?.dispose();
+    this.raster = undefined;
+    this.pointsRaster?.dispose();
+    this.pointsRaster = undefined;
+    this.overlay?.dispose();
+    this.overlay = undefined;
     this.edl?.dispose();
     this.edl = undefined;
     this.threeRenderer?.dispose();
